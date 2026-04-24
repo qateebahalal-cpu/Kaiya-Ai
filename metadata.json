@@ -1,0 +1,9 @@
+{
+  "name": "Kyan AI",
+  "description": "منصة احترافية لإنتاج محتوى فيديو تفاعلي باستخدام الشخصيات الروبوتية والذكاء الاصطناعي.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ],
+  "majorCapabilities": []
+}

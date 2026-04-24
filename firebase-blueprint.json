@@ -1,0 +1,109 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "Additional user data and preferences",
+      "type": "object",
+      "properties": {
+        "displayName": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "photoURL": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "role": { "type": "string", "enum": ["user", "admin"] }
+      },
+      "required": ["email", "createdAt"]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "Information about a video project",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "language": { "type": "string" },
+        "status": { "type": "string", "enum": ["draft", "processing", "completed", "failed"] },
+        "template": { "type": "string" },
+        "quality": { "type": "string" },
+        "totalDuration": { "type": "number" },
+        "scenesCount": { "type": "number" },
+        "thumbnailPath": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "createdAt", "updatedAt"]
+    },
+    "Scene": {
+      "title": "Scene",
+      "description": "A single scene within a project",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string" },
+        "order": { "type": "number" },
+        "text": { "type": "string" },
+        "duration": { "type": "number" },
+        "status": { "type": "string" },
+        "voiceConfig": { "type": "object" },
+        "visualConfig": { "type": "object" },
+        "characterConfig": { "type": "object" }
+      },
+      "required": ["projectId", "order"]
+    },
+    "Character": {
+      "title": "Character",
+      "description": "A customized character model",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "style": { "type": "string" },
+        "skeletonData": { "type": "object" },
+        "visualParts": { "type": "array" },
+        "materials": { "type": "object" },
+        "outfits": { "type": "array" },
+        "gestures": { "type": "object" },
+        "voiceId": { "type": "string" }
+      },
+      "required": ["userId", "name"]
+    },
+    "Media": {
+      "title": "Media File",
+      "description": "Metadata for uploaded media files",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "type": { "type": "string" },
+        "size": { "type": "number" },
+        "url": { "type": "string" },
+        "path": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "url"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "/projects/{projectId}": {
+      "schema": "Project",
+      "description": "Video projects"
+    },
+    "/projects/{projectId}/scenes/{sceneId}": {
+      "schema": "Scene",
+      "description": "Scenes within a project"
+    },
+    "/characters/{characterId}": {
+      "schema": "Character",
+      "description": "Custom character models"
+    },
+    "/media/{mediaId}": {
+      "schema": "Media",
+      "description": "Uploaded media metadata"
+    }
+  }
+}

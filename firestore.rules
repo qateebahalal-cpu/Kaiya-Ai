@@ -1,0 +1,93 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Phase 3: Primitives
+    function isSignedIn() { return request.auth != null; }
+    function isVerified() { return isSignedIn() && request.auth.token.email_verified == true; }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+
+    // Entity Validations (Simplified for blueprint)
+    function isValidUser(data) {
+      return data.keys().hasAll(['email', 'createdAt']) &&
+             data.email is string && data.email.size() <= 256;
+    }
+    
+    function isValidProject(data) {
+      return data.keys().hasAll(['userId', 'title', 'createdAt', 'updatedAt']) &&
+             data.userId == request.auth.uid &&
+             data.title is string && data.title.size() <= 100;
+    }
+
+    function isValidScene(data) {
+      return data.keys().hasAll(['projectId', 'order']) &&
+             data.projectId is string &&
+             data.order is number;
+    }
+
+    function isValidCharacter(data) {
+      return data.keys().hasAll(['userId', 'name']) &&
+             data.userId == request.auth.uid &&
+             data.name is string && data.name.size() <= 64;
+    }
+
+    function isValidMedia(data) {
+      return data.keys().hasAll(['userId', 'name', 'url']) &&
+             data.userId == request.auth.uid &&
+             data.name is string && data.name.size() <= 256;
+    }
+
+    // 1. Users
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUser(incoming()) && incoming().createdAt == request.time;
+      allow update: if isOwner(userId) && isValidUser(incoming()) && incoming().updatedAt == request.time &&
+                      incoming().email == existing().email;
+    }
+
+    // 2. Projects (Master Gate)
+    match /projects/{projectId} {
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow get: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.collaborators.hasAny([request.auth.token.email]));
+      allow create: if isVerified() && isValidProject(incoming()) && incoming().createdAt == request.time;
+      allow update: if isVerified() && (existing().userId == request.auth.uid) && isValidProject(incoming()) && 
+                      incoming().userId == existing().userId && incoming().createdAt == existing().createdAt &&
+                      incoming().updatedAt == request.time;
+      allow delete: if isVerified() && existing().userId == request.auth.uid;
+
+      // 3. Scenes (Relational Sync)
+      match /scenes/{sceneId} {
+        allow list, get: if isSignedIn() && (get(/databases/$(database)/documents/projects/$(projectId)).data.userId == request.auth.uid);
+        allow create: if isVerified() && (get(/databases/$(database)/documents/projects/$(projectId)).data.userId == request.auth.uid) && isValidScene(incoming());
+        allow update: if isVerified() && (get(/databases/$(database)/documents/projects/$(projectId)).data.userId == request.auth.uid) && isValidScene(incoming()) &&
+                         incoming().projectId == existing().projectId;
+        allow delete: if isVerified() && (get(/databases/$(database)/documents/projects/$(projectId)).data.userId == request.auth.uid);
+      }
+    }
+
+    // 4. Characters
+    match /characters/{characterId} {
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow get: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.isPublic == true);
+      allow create: if isVerified() && isValidCharacter(incoming());
+      allow update: if isVerified() && isOwner(existing().userId) && isValidCharacter(incoming()) &&
+                      incoming().userId == existing().userId;
+      allow delete: if isVerified() && isOwner(existing().userId);
+    }
+
+    // 5. Media
+    match /media/{mediaId} {
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow get: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isVerified() && isValidMedia(incoming());
+      allow delete: if isVerified() && isOwner(existing().userId);
+    }
+  }
+}
